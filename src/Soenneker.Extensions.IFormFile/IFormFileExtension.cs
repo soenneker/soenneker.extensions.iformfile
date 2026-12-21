@@ -1,7 +1,6 @@
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using Soenneker.Extensions.Stream;
 using Soenneker.Extensions.Task;
 using Soenneker.Extensions.ValueTask;
 using Soenneker.Utils.MemoryStream.Abstract;
@@ -28,20 +27,21 @@ public static class IFormFileExtension
     public static async ValueTask<MemoryStream> ToMemoryStream(this Microsoft.AspNetCore.Http.IFormFile formFile, CancellationToken cancellationToken = default)
     {
         // Pre-size when possible to avoid repeated growth/copies.
-        MemoryStream memoryStream = formFile.Length is > 0 and <= int.MaxValue
-            ? new MemoryStream((int)formFile.Length)
+        long length = formFile.Length;
+        MemoryStream memoryStream = length is > 0 and <= int.MaxValue
+            ? new MemoryStream((int)length)
             : new MemoryStream();
 
         try
         {
             await formFile.CopyToAsync(memoryStream, cancellationToken)
                           .NoSync();
-            memoryStream.ToStart();
+            memoryStream.Position = 0;
             return memoryStream;
         }
         catch
         {
-            await memoryStream.DisposeAsync();
+            memoryStream.Dispose();
             throw;
         }
     }
